@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Money Calc">
+    
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#2c3e50">
+    
+    <link rel="manifest" href='data:application/manifest+json,{"name": "Lets Get This Money", "short_name": "MoneyCalc", "display": "standalone", "background_color": "#f4f7f6", "theme_color": "#2c3e50", "start_url": "."}'>
+
+    <title>Let's Get This Money 2.5</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --money-green: #27ae60;
+            --balance-red: #c0392b; 
+            --bg: #f4f7f6;
+            --card-bg: #ffffff;
+            --text: #34495e;
+            --border: #dcdde1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            /* Prevent rubber-banding/scrolling on mobile for app feel */
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .calculator-card {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 500px;
+            padding: 40px;
+            padding-top: 70px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* =========================================
+           THE "MONEY HEIST" ANIMATION SEQUENCE
+           Total Cycle: 14 seconds
+           ========================================= */
+        
+        /* 1. MOVEMENT ACROSS SCREEN */
+        @keyframes moveSequence {
+            0% { left: -150px; }
+            20% { left: 50%; transform: translateX(-50%); } /* Arrive at center */
+            80% { left: 50%; transform: translateX(-50%); } /* Stay at center */
+            100% { left: 100%; transform: translateX(50px); } /* Exit right */
+        }
+
+        /* 2. BODY BEND (To pick up money) */
+        @keyframes bodyBend {
+            0%, 35% { transform: rotate(0deg); } 
+            40%, 45% { transform: rotate(45deg) translateY(5px); } /* Bend Down */
+            50%, 100% { transform: rotate(0deg); } /* Back Up */
+        }
+
+        /* 3. ARM REACH (Reach for floor, then pocket) */
+        @keyframes armAction {
+            0%, 35% { transform: rotate(0deg); } 
+            40%, 45% { transform: rotate(40deg) scaleY(1.5); } /* Reach Floor */
+            50% { transform: rotate(-30deg); } /* Hand to Pocket */
+            60%, 100% { transform: rotate(0deg); } /* Back to barrow */
+        }
+
+        /* 4. HEAD TURN (Look Left/Right) */
+        @keyframes headCheck {
+            0%, 55% { transform: translateX(0); }
+            60% { transform: translateX(-2px); } /* Look Left */
+            65% { transform: translateX(2px); } /* Look Right */
+            70%, 100% { transform: translateX(0); } /* Center */
+        }
+
+        /* 5. MONEY FALLING & DISAPPEARING */
+        @keyframes moneyHeist {
+            0%, 25% { transform: translate(0, 0); opacity: 1; } /* In barrow */
+            28% { transform: translate(-10px, 35px) rotate(-45deg); opacity: 1; } /* Hit floor */
+            42% { transform: translate(-10px, 35px) rotate(-45deg); opacity: 1; } /* Stay on floor */
+            48% { transform: translate(-25px, 15px) rotate(0deg); opacity: 1; } /* Lifted to body */
+            52% { transform: translate(-25px, 15px); opacity: 0; } /* Disappear in pocket */
+            100% { transform: translate(-25px, 15px); opacity: 0; } /* Stay gone */
+        }
+        
+        /* 6. LEGS WALKING */
+        @keyframes legWalk {
+            0% { transform: rotate(-15deg); }
+            20% { transform: rotate(15deg); } 
+            21%, 79% { transform: rotate(0deg); } /* Stand still */
+            80%, 100% { transform: rotate(-20deg); } 
+        }
+
+        /* 7. SMILE TOGGLE */
+        @keyframes smileSequence {
+            0%, 47% { opacity: 0; } /* Serious */
+            48%, 60% { opacity: 1; } /* SMILE while pocketing */
+            61%, 100% { opacity: 0; } /* Serious */
+        }
+        
+        @keyframes neutralMouthSequence {
+            0%, 47% { opacity: 1; }
+            48%, 60% { opacity: 0; } /* Hide neutral */
+            61%, 100% { opacity: 1; }
+        }
+
+        /* ANIMATION CONTAINER */
+        .stick-figure-container {
+            position: absolute;
+            top: 10px;
+            left: -150px; 
+            width: 100px;
+            height: 70px;
+            animation: moveSequence 14s linear infinite;
+            z-index: 1;
+        }
+
+        /* SVG STYLES */
+        .stick-svg { width: 100%; height: 100%; overflow: visible; }
+        .stick-stroke { stroke: #2c3e50; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+        .stick-fill { fill: #2c3e50; }
+        .wheelbarrow-body { fill: #95a5a6; stroke: #2c3e50; stroke-width: 1.5; }
+        .money-green { fill: #27ae60; stroke: #1e8449; stroke-width: 1; }
+        
+        /* ASSIGN ANIMATIONS TO SVG PARTS */
+        .upper-body { transform-origin: 25px 35px; animation: bodyBend 14s ease-in-out infinite; }
+        .arm-right { transform-origin: 25px 25px; animation: armAction 14s ease-in-out infinite; }
+        .head-group { animation: headCheck 14s ease-in-out infinite; }
+        .leg-left { transform-origin: 25px 35px; animation: legWalk 14s ease-in-out infinite; } 
+        .leg-right { transform-origin: 25px 35px; animation: legWalk 14s ease-in-out infinite; animation-delay: 0.25s; }
+        .the-bill { transform-origin: center; animation: moneyHeist 14s linear infinite; }
+        .mouth-neutral { stroke: #2c3e50; stroke-width: 1.5; fill: none; animation: neutralMouthSequence 14s linear infinite; }
+        .mouth-smile { stroke: #2c3e50; stroke-width: 2; fill: none; opacity: 0; animation: smileSequence 14s linear infinite; }
+
+        /* STANDARD UI STYLES */
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid var(--bg); padding-bottom: 15px; position: relative; z-index: 2; }
+        .header h2 { margin: 0; color: var(--primary); font-size: 24px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--primary); }
+        .input-wrapper { position: relative; }
+        .input-wrapper span { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #7f8c8d; font-weight: bold; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 12px 15px 12px 30px; font-size: 16px; border: 1px solid var(--border); border-radius: 6px; box-sizing: border-box; transition: all 0.3s ease; }
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(52, 152, 219, 0.1); transform: scale(1.01); }
+        .toggle-container { display: flex; align-items: center; justify-content: space-between; background: #ecf0f1; padding: 15px; border-radius: 8px; margin-bottom: 25px; }
+        .toggle-label { font-weight: 600; font-size: 14px; }
+        .switch { position: relative; display: inline-block; width: 160px; height: 34px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #95a5a6; transition: .4s; border-radius: 4px; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 75px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 3px; z-index: 2; }
+        .slider::after { content: "STD"; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: white; font-weight: bold; font-size: 14px; z-index: 1; }
+        input:checked + .slider { background-color: #2980b9; }
+        input:checked + .slider:before { transform: translateX(77px); }
+        input:checked + .slider::after { content: "AMEX"; left: 15px; right: auto; }
+        .results-box { background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 20px; margin-bottom: 20px; transition: transform 0.2s; }
+        .line-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; color: #555; }
+        .line-item.final-deposit { margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd; align-items: center; }
+        .line-item.final-deposit span:first-child { font-weight: bold; font-size: 16px; color: var(--primary); }
+        .big-green-money { font-size: 32px; font-weight: 800; color: var(--money-green); text-shadow: 0 1px 2px rgba(0,0,0,0.1); display: inline-block; transition: transform 0.1s ease-out; }
+        .pop-anim { transform: scale(1.1); }
+        .totals-section { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        .total-job-cost-bar { background-color: #ecf0f1; color: var(--primary); padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; font-weight: bold; font-size: 16px; border: 1px solid #bdc3c7; }
+        .balance-box { background-color: var(--primary); color: white; padding: 15px; border-radius: 8px; transition: transform 0.2s; }
+        .balance-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 16px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.3); }
+        #displayBalanceTotal { display: inline-block; transition: transform 0.1s ease-out; }
+        .balance-split-row { display: flex; justify-content: space-between; font-size: 14px; margin-top: 8px; }
+        .btn-container { display: flex; gap: 10px; margin-top: 25px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; transition: all 0.1s; }
+        .btn-reset { background-color: #e74c3c; color: white; box-shadow: 0 4px 0 #c0392b; }
+        button:active { transform: translateY(4px); box-shadow: none; }
+        button:hover { opacity: 0.9; }
+        .breakdown { margin-top: 25px; font-size: 12px; color: #7f8c8d; border-top: 1px dashed #bdc3c7; padding-top: 15px; }
+        .breakdown h4 { margin: 0 0 10px 0; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+        .breakdown-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="calculator-card">
+        
+        <div class="stick-figure-container">
+            <svg class="stick-svg" viewBox="0 0 120 70">
+                
+                <line x1="35" y1="35" x2="35" y2="55" class="stick-stroke leg-left" />
+                <line x1="35" y1="35" x2="35" y2="55" class="stick-stroke leg-right" />
+
+                <g class="upper-body">
+                    <line x1="25" y1="20" x2="25" y2="35" class="stick-stroke" />
+                    
+                    <g class="head-group">
+                        <circle cx="25" cy="15" r="7" class="stick-stroke" fill="white" />
+                        <circle cx="27" cy="13" r="0.5" class="stick-fill" />
+                        <path d="M 23 17 Q 25 17 27 17" class="mouth-neutral" />
+                        <path d="M 22 16 Q 25 22 29 15" class="mouth-smile" />
+                    </g>
+                    
+                    <line x1="25" y1="25" x2="45" y2="30" class="stick-stroke arm-right" />
+                </g>
+                
+                <g transform="translate(10, 0)">
+                    <circle cx="75" cy="50" r="6" class="stick-fill" />
+                    <path d="M45 30 L80 30 L70 45 L50 45 Z" class="wheelbarrow-body" />
+                    <line x1="40" y1="30" x2="50" y2="30" class="stick-stroke" />
+                    
+                    <rect x="52" y="18" width="16" height="12" class="money-green" />
+                    <rect x="48" y="22" width="15" height="8" class="money-green" />
+                    <rect x="62" y="20" width="12" height="10" class="money-green" />
+                    <text x="56" y="28" font-size="8" fill="white" font-weight="bold">$</text>
+                    
+                    <g class="the-bill">
+                        <rect x="65" y="15" width="10" height="6" class="money-green" />
+                        <text x="67" y="20" font-size="5" fill="white">$</text>
+                    </g>
+                </g>
+            </svg>
+        </div>
+
+        <div class="header">
+            <h2>Let's Get This Money 2.5</h2>
+        </div>
+
+        <div class="input-group">
+            <label>Carrier Subtotal</label>
+            <div class="input-wrapper">
+                <span>$</span>
+                <input type="text" id="carrierSubtotal" placeholder="0.00">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Origin / Destination Fee (75.5%)</label>
+            <div class="input-wrapper">
+                <span>$</span>
+                <input type="number" id="originDestFee" placeholder="0.00" step="0.01">
+            </div>
+            <small style="font-size: 11px; color: #95a5a6;">*Auto-calculated (75.5%), but you can edit.</small>
+        </div>
+
+        <div class="input-group">
+            <label>Discount Amount</label>
+            <div class="input-wrapper">
+                <span>$</span>
+                <input type="number" id="discount" placeholder="0.00" step="0.01">
+            </div>
+        </div>
+
+        <div class="toggle-container">
+            <span class="toggle-label">Card Type:</span>
+            <label class="switch">
+                <input type="checkbox" id="amexToggle">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="results-box">
+            <div class="line-item">
+                <span>Net Deposit (Fee + 1st 3 Digits - Discount)</span>
+                <span id="displayNetDeposit">$0.00</span>
+            </div>
+            <div class="line-item">
+                <span>Processing Fee <span id="processingPercent">(5%)</span></span>
+                <span id="displayProcessingFee">$0.00</span>
+            </div>
+            
+            <div class="line-item final-deposit">
+                <span>DEPOSIT TO RUN</span>
+                <span class="big-green-money" id="displayDepositToRun">$0.00</span>
+            </div>
+        </div>
+
+        <div class="totals-section">
+            <div class="total-job-cost-bar">
+                <span>TOTAL JOB COST</span>
+                <span id="displayTotalJobCost">$0.00</span>
+            </div>
+
+            <div class="balance-box">
+                <div class="balance-header">
+                    <span>BALANCE REMAINING</span>
+                    <span id="displayBalanceTotal">$0.00</span>
+                </div>
+                <div class="balance-split-row">
+                    <span>Pay at Pickup (50%):</span>
+                    <span id="displayPickup">$0.00</span>
+                </div>
+                <div class="balance-split-row">
+                    <span>Pay at Delivery (50%):</span>
+                    <span id="displayDelivery">$0.00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="breakdown">
+            <h4>Detailed Breakdown</h4>
+            <div class="breakdown-row">
+                <span>Carrier Subtotal:</span>
+                <span id="bd-carrier">$0.00</span>
+            </div>
+            <div class="breakdown-row">
+                <span>Broker Fee:</span>
+                <span id="bd-fee">$0.00</span>
+            </div>
+             <div class="breakdown-row">
+                <span>Less Deposit Taken:</span>
+                <span id="bd-deposit-subtracted" style="color:#c0392b;">-$0.00</span>
+            </div>
+        </div>
+
+        <div class="btn-container">
+            <button class="btn-reset" onclick="resetCalculator()">Reset Calculator</button>
+        </div>
+    </div>
+
+    <script>
+        // INPUTS
+        const carrierInput = document.getElementById('carrierSubtotal');
+        const feeInput = document.getElementById('originDestFee');
+        const discountInput = document.getElementById('discount');
+        const amexToggle = document.getElementById('amexToggle');
+        
+        // DISPLAY OUTPUTS
+        const displayNetDeposit = document.getElementById('displayNetDeposit');
+        const displayProcessingFee = document.getElementById('displayProcessingFee');
+        const processingPercentText = document.getElementById('processingPercent');
+        const displayDepositToRun = document.getElementById('displayDepositToRun');
+        
+        const displayTotalJobCost = document.getElementById('displayTotalJobCost');
+        const displayBalanceTotal = document.getElementById('displayBalanceTotal');
+        const displayPickup = document.getElementById('displayPickup');
+        const displayDelivery = document.getElementById('displayDelivery');
+        
+        // BREAKDOWN OUTPUTS
+        const bdCarrier = document.getElementById('bd-carrier');
+        const bdFee = document.getElementById('bd-fee');
+        const bdDepositSubtracted = document.getElementById('bd-deposit-subtracted');
+
+        // STATE
+        let feeManuallyEdited = false;
+        let lastDepositValue = 0;
+        let lastBalanceValue = 0;
+
+        // CONSTANTS
+        const FEE_PERCENTAGE = 0.755; // 75.5%
+        const STD_PROCESS_FEE = 0.05; // 5%
+        const AMEX_PROCESS_FEE = 0.20; // 20%
+
+        // Helper: Format Money
+        function formatMoney(amount) {
+            return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // Helper: Clean Number from Input
+        function getNumber(val) {
+            if (!val) return 0;
+            let clean = val.toString().replace(/,/g, '').replace(/\s/g, '');
+            let num = parseFloat(clean);
+            return isNaN(num) ? 0 : num;
+        }
+
+        // Animation Trigger Helper
+        function triggerPop(element, newValue, lastValue) {
+            if (newValue !== lastValue) {
+                element.classList.remove('pop-anim'); 
+                void element.offsetWidth; 
+                element.classList.add('pop-anim'); 
+                setTimeout(() => element.classList.remove('pop-anim'), 100);
+            }
+        }
+
+        // MAIN CALCULATION FUNCTION
+        function calculate() {
+            // 1. Get Values
+            let carrier = getNumber(carrierInput.value);
+            let fee = getNumber(feeInput.value);
+            let discount = getNumber(discountInput.value);
+            let isAmex = amexToggle.checked;
+
+            // 2. Logic: "First 3 Numbers"
+            let carrierIntString = Math.floor(carrier).toString();
+            let firstThreeVal = 0;
+            if (carrier > 0) {
+                let sub = carrierIntString.substring(0, 3);
+                firstThreeVal = parseFloat(sub) || 0;
+            }
+
+            // 3. Logic: Net Deposit
+            let netDeposit = (fee + firstThreeVal) - discount;
+            if (netDeposit < 0) netDeposit = 0;
+
+            // 4. Logic: Processing Fee
+            let rate = isAmex ? AMEX_PROCESS_FEE : STD_PROCESS_FEE;
+            let procFeeAmt = netDeposit * rate;
+
+            // 5. Logic: Totals
+            let depositToRun = netDeposit + procFeeAmt;
+            let totalJobCost = carrier + fee;
+            
+            // 6. Logic: Balance Due (Total Job - Deposit to Run)
+            let balanceDue = totalJobCost - depositToRun;
+            if (balanceDue < 0) balanceDue = 0;
+
+            // 7. Logic: Split Balance
+            let splitPayment = balanceDue / 2;
+
+            // 8. UPDATE UI
+            displayNetDeposit.innerText = formatMoney(netDeposit);
+            processingPercentText.innerText = isAmex ? "(20%)" : "(5%)";
+            displayProcessingFee.innerText = formatMoney(procFeeAmt);
+            
+            // ANIMATED UPDATE: DEPOSIT
+            triggerPop(displayDepositToRun, depositToRun, lastDepositValue);
+            displayDepositToRun.innerText = formatMoney(depositToRun);
+            lastDepositValue = depositToRun;
+            
+            displayTotalJobCost.innerText = formatMoney(totalJobCost);
+
+            // ANIMATED UPDATE: BALANCE
+            triggerPop(displayBalanceTotal, balanceDue, lastBalanceValue);
+            displayBalanceTotal.innerText = formatMoney(balanceDue);
+            lastBalanceValue = balanceDue;
+
+            displayPickup.innerText = formatMoney(splitPayment);
+            displayDelivery.innerText = formatMoney(splitPayment);
+
+            // Update Breakdown
+            bdCarrier.innerText = formatMoney(carrier);
+            bdFee.innerText = formatMoney(fee);
+            bdDepositSubtracted.innerText = "-" + formatMoney(depositToRun);
+        }
+
+        // EVENT LISTENERS
+        carrierInput.addEventListener('input', function() {
+            let carrier = getNumber(this.value);
+            if (!feeManuallyEdited) {
+                let autoFee = carrier * FEE_PERCENTAGE;
+                feeInput.value = autoFee.toFixed(2);
+            }
+            calculate();
+        });
+
+        feeInput.addEventListener('input', function() {
+            feeManuallyEdited = true;
+            calculate();
+        });
+
+        discountInput.addEventListener('input', calculate);
+        amexToggle.addEventListener('change', calculate);
+
+        function resetCalculator() {
+            carrierInput.value = '';
+            feeInput.value = '';
+            discountInput.value = '';
+            amexToggle.checked = false;
+            feeManuallyEdited = false;
+            calculate();
+        }
+
+        calculate();
+    </script>
+</body>
+</html>
